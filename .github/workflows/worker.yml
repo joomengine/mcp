@@ -1,0 +1,24 @@
+name: Resolve public Worker dependencies
+on:
+  push:
+    branches: [feature/cloudflare-playground-guide]
+    paths: [worker/package.json]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Resolve the public npm lockfile without running package scripts
+        working-directory: worker
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-fund --no-audit
+          git hash-object package-lock.json
+          node -e "const lock = JSON.stringify(require('./package-lock.json')); for (let i = 0; i < lock.length; i += 1800) console.log('NPM_LOCK_PART ' + JSON.stringify(lock.slice(i, i + 1800)))"

@@ -1,24 +1,100 @@
-name: Resolve public Worker dependencies
+name: Cloudflare MCP Worker
+
 on:
+  pull_request:
+    paths: &worker-paths
+      - .github/workflows/worker.yml
+      - worker/**
+      - package.json
+      - scripts/skills.mjs
+      - src/browser-catalog.ts
+      - src/workspace-guide.ts
   push:
-    branches: [feature/cloudflare-playground-guide]
-    paths: [worker/package.json]
+    branches: [main]
+    paths: *worker-paths
+  workflow_dispatch:
+
 permissions:
   contents: read
+
+defaults:
+  run:
+    working-directory: worker
+    shell: bash
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
 jobs:
-  resolve:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - &checkout
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - &node
+        uses: actions/setup-node@v6
         with:
           node-version: 24
-      - name: Resolve the public npm lockfile without running package scripts
-        working-directory: worker
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - name: Assemble and test the Worker in workerd
         run: |
-          npm install --package-lock-only --ignore-scripts --no-fund --no-audit
-          git hash-object package-lock.json
-          node -e "const lock = JSON.stringify(require('./package-lock.json')); for (let i = 0; i < lock.length; i += 1800) console.log('NPM_LOCK_PART ' + JSON.stringify(lock.slice(i, i + 1800)))"
+          npm ci
+          npm run build
+          npm test
+      - name: Keep the verified guide revision for production
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: public-guides
+          path: worker/generated/guides.json
+          retention-days: 1
+          if-no-files-found: error
+
+  deploy:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: release
+    concurrency:
+      group: mcp-worker-production
+      cancel-in-progress: false
+    steps:
+      - *checkout
+      - *node
+      - uses: actions/download-artifact@v8
+        with:
+          name: public-guides
+          path: worker/generated
+      - run: npm ci
+      - name: Deploy code to the existing Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPENAI_APPS_CHALLENGE: ${{ vars.OPENAI_APPS_CHALLENGE }}
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::Configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID for release, then rerun the workflow."
+            exit 1
+          fi
+          args=()
+          if [[ -n "$OPENAI_APPS_CHALLENGE" ]]; then
+            args+=(--var "OPENAI_APPS_CHALLENGE:$OPENAI_APPS_CHALLENGE")
+          fi
+          npm run deploy -- "${args[@]}"
+      - name: Verify the public MCP endpoint
+        env:
+          OPENAI_APPS_CHALLENGE: ${{ vars.OPENAI_APPS_CHALLENGE }}
+        run: |
+          deadline=$((SECONDS + 180))
+          until npm run smoke; do
+            if (( SECONDS >= deadline )); then
+              echo "::error::Public MCP verification failed after deployment."
+              exit 1
+            fi
+            sleep 10
+          done

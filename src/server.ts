@@ -10,6 +10,7 @@ import {
 import { openCloudWorkspace, type Workspace } from './browser.js';
 import { WorkspaceOperations } from './operations.js';
 import { getDeploymentCatalog, getDeploymentSchema } from './browser-catalog.js';
+import { workspaceGuide, sources, environments, guideDescription } from './workspace-guide.js';
 import { lifecycleTools } from './lifecycle.js';
 import { browserTools } from './browser-ui.js';
 import { attachWorkspace, listWorkspaceTabs } from './attach.js';
@@ -36,6 +37,14 @@ function tool(name: string, description: string, properties: Record<string, obje
 }
 
 const bootstrap = [
+  {
+    ...tool('workspace_guide', guideDescription, {
+      source: { type: 'string', enum: sources },
+      environment: { type: 'string', enum: environments },
+      browserAvailable: { type: 'boolean' },
+    }),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
   tool('deployment_catalog', 'List available Playground recipes, language packages, Joomla and JCB versions and compatible PHP. Pass deployId to read one complete built-in manifest before opening a workspace.', { deployId: textField }),
   tool('skills_capabilities', 'Map the operations available on this MCP host to canonical Skills. Supply a capability ID to narrow the result. See tools/list for complete per-operation schemas.', { capability: textField }),
   tool('skills_status', 'Report the active and npm-bundled canonical Skills revisions, file count and last upstream check. Set refresh to check the upstream default branch now.', { refresh: { type: 'boolean' } }),
@@ -71,7 +80,7 @@ export function createPlaygroundServer(options: HostOptions = {}) {
   const inputs = new Map(tools.map(item => [item.name, validator.compile(item.inputSchema)]));
   const server = new Server({ name: packageName, version: packageVersion }, {
     capabilities: { tools: {}, resources: { listChanged: true }, prompts: { listChanged: true } },
-    instructions: 'Read joomengine://skills/SKILL.md and use skills_capabilities to match this host’s tools to canonical guides for your task. Open a fresh workspace or attach to the designated client workspace. Discover installed Joomla capabilities through native_tools. Use joomla_tools for the independent TypeScript implementation. Preserve wanted files and backups before closing a cloud session.',
+    instructions: 'Read joomengine://skills/SKILL.md and use skills_capabilities to match this host’s tools to canonical guides for your task. Open a fresh workspace or attach to the designated client workspace. Use workspace_guide for local Docker or Desktop setup. Discover installed Joomla capabilities through native_tools. Use joomla_tools for the independent TypeScript implementation. Preserve wanted files and backups before closing a cloud session.',
   });
   let workspace: Workspace | undefined;
   let joomla: Awaited<ReturnType<typeof createJoomlaProvider>> | undefined;
@@ -168,7 +177,9 @@ export function createPlaygroundServer(options: HostOptions = {}) {
       const args = params.arguments ?? {};
       checkInput(params.name, args);
       let result: unknown;
-      if (params.name === 'deployment_catalog') {
+      if (params.name === 'workspace_guide') {
+        result = workspaceGuide(args, options.baseURL);
+      } else if (params.name === 'deployment_catalog') {
         result = await getDeploymentCatalog({ baseURL: options.baseURL, deployId: args.deployId as string | undefined });
       } else if (params.name === 'deployment_schema') {
         result = await getDeploymentSchema(options.baseURL, args.section as string | undefined);

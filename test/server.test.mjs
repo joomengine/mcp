@@ -37,6 +37,41 @@ test('stdio client discovers the workflow and receives useful errors before choo
   } finally { await client.close(); }
 });
 
+test('workspace guidance chooses a local fallback without opening or replacing a site', async () => {
+  const client = new Client({ name: 'workspace-guide', version: '1' });
+  try {
+    await client.connect(new StdioClientTransport({
+      command: process.execPath, args: ['dist/cli.js'],
+      env: { JOOMENGINE_PLAYGROUND_URL: 'https://playground.joomengine.org/' },
+    }));
+    const tool = (await client.listTools()).tools.find(item => item.name === 'workspace_guide');
+    assert.equal(tool.annotations.readOnlyHint, true);
+    const call = args => client.callTool({ name: tool.name, arguments: args });
+    async function guide(args) {
+      const response = await call(args);
+      assert(!response.isError, response.content[0].text);
+      return JSON.parse(response.content[0].text);
+    }
+    const fresh = await guide({});
+    assert.equal(fresh.environment, 'playground');
+    assert.equal(fresh.url, 'https://playground.joomengine.org/?deploy=jcb-mcp&start=0');
+    const docker = await guide({ browserAvailable: false });
+    assert.equal(docker.environment, 'docker');
+    assert.equal(docker.image, 'octoleo/joomengine:latest-mcp');
+    assert.match(docker.steps.join('\n'), /joomla:mcp:serve/);
+    const desktop = await guide({ environment: 'desktop', browserAvailable: false });
+    assert.equal(desktop.environment, 'desktop');
+    const existing = await guide({ source: 'existing', browserAvailable: false });
+    assert.equal(existing.environment, 'playground');
+    assert.equal(existing.url, null);
+    for (const args of [
+      { environment: 'remote' }, { source: 'unknown' }, { browserAvailable: 'false' }, { siteToken: 'invalid' },
+    ]) {
+      assert.equal((await call(args)).isError, true);
+    }
+  } finally { await client.close(); }
+});
+
 test('HTTP requires the operator token and exposes the same resources for an initialized session', async () => {
   const http = await listenHttp({}, 0, 'test-owner');
   const url = new URL('http://127.0.0.1:' + http.address.port + '/mcp');

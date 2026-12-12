@@ -33,6 +33,7 @@ export default {
     const headers = new Headers(response.headers);
     headers.set('Access-Control-Allow-Origin', origin);
     headers.append('Vary', 'Origin');
+    if (request.method === 'OPTIONS') headers.set('Access-Control-Max-Age', '600');
     headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
     headers.set('Access-Control-Allow-Headers', 'Content-Type, Accept, MCP-Protocol-Version, MCP-Method, MCP-Name, MCP-Session-Id, Last-Event-ID');
     headers.set('Access-Control-Expose-Headers', 'MCP-Protocol-Version, MCP-Session-Id');

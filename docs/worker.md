@@ -80,6 +80,15 @@ npm test
 
 The build resolves the guide snapshot, checks TypeScript and bundles the Worker with a Wrangler dry run. Local tests use Miniflare and fixture responses. These checks require no Cloudflare credentials.
 
+CI also checks the published Playground catalogue and starts a disposable JCB site. To repeat those checks, run the following from `worker/` on a disposable Linux host with Docker Compose, Bash, curl, OpenSSL and a free loopback port 8080. The Docker check pulls the images, verifies JCB synchronization and self-test, reads Joomla system information over MCP stdio and removes only its temporary project and volumes.
+
+```sh
+npm --prefix .. ci
+npm --prefix .. run build
+node test/catalog-live.mjs
+node test/docker-live.mjs
+```
+
 ## Configure production once
 
 1. In Cloudflare, create the Worker `joomengine-playground-guide` in the account that owns the active `joomengine.org` zone. Under **Settings → Domains & Routes → Add → Custom Domain**, attach `mcp.joomengine.org`. Keep [custom domain management](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) in the dashboard.

@@ -68,7 +68,7 @@ export async function smoke(fetcher = globalThis.fetch) {
       const guide = await call('skills_read', { uri: search.results[0].uri });
       assert.equal(guide.revision, revision);
       assert(guide.text.length > 0);
-      console.log('Verified', endpoint.href, 'MCP', version, 'release', pkg.version, 'guides', revision);
+      console.log('Verified', fetcher === globalThis.fetch ? endpoint.href : 'local Worker', 'MCP', version, 'release', pkg.version, 'guides', revision);
     } finally {
       await client.close();
     }

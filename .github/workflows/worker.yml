@@ -43,13 +43,7 @@ jobs:
       - name: Audit both dependency trees for critical advisories
         run: |
           npm audit --audit-level=critical
-          cd ..
-          if ! npm audit --audit-level=critical; then
-            # Show the compatible npm proposal in this disposable checkout for review.
-            npm audit fix --package-lock-only --ignore-scripts --no-fund
-            git diff -- package-lock.json
-            exit 1
-          fi
+          npm --prefix .. audit --audit-level=critical
       - name: Assemble and test the Worker in workerd
         run: |
           npm ci

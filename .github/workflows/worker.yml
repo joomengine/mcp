@@ -40,6 +40,16 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: worker/package-lock.json
+      - name: Audit both dependency trees for critical advisories
+        run: |
+          npm audit --audit-level=critical
+          cd ..
+          if ! npm audit --audit-level=critical; then
+            # Show the compatible npm proposal in this disposable checkout for review.
+            npm audit fix --package-lock-only --ignore-scripts --no-fund
+            git diff -- package-lock.json
+            exit 1
+          fi
       - name: Assemble and test the Worker in workerd
         run: |
           npm ci

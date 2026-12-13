@@ -91,8 +91,8 @@ node test/docker-live.mjs
 
 ## Configure production once
 
-1. In Cloudflare, create the Worker `joomengine-playground-guide` in the account that owns the active `joomengine.org` zone. Under **Settings → Domains & Routes → Add → Custom Domain**, attach `mcp.joomengine.org`. Keep [custom domain management](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) in the dashboard.
-2. Create an [account API token](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/) with **Specified Workers → joomengine-playground-guide → Individual Workers → Editor**. This [permission](https://developers.cloudflare.com/workers/authorization/workers/) lets GitHub deploy code to the existing Worker while the operator manages routing.
+1. In the Cloudflare account that owns the active `joomengine.org` zone, create or rename the Worker to `joomengine-mcp`. Confirm `mcp.joomengine.org` appears under **Domains**. If it is missing, choose **+ Add Domain**, select the `joomengine.org` zone, enter `mcp` as the subdomain and enable it for production. Keep [custom domain management](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) in the dashboard.
+2. Create an [account API token](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/) with **Specified Workers → joomengine-mcp → Individual Workers → Editor**. This [permission](https://developers.cloudflare.com/workers/authorization/workers/) lets GitHub deploy code to the existing Worker while the operator manages routing.
 3. Configure the GitHub Actions `release` environment in `joomengine/mcp`.
 
 | Name | GitHub setting | Value |

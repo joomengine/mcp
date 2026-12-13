@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "joomengine-playground-guide",
+  "name": "joomengine-mcp",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   // The operator owns mcp.joomengine.org in Cloudflare. Leave routes out of deployments.

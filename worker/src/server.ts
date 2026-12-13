@@ -27,7 +27,7 @@ function result(data: Record<string, unknown>) {
 
 export function createGuideServer() {
   const server = new McpServer({
-    name: 'joomengine-playground-guide', title: 'JoomEngine Playground Guide', version: pkg.version,
+    name: 'joomengine-mcp', title: 'JoomEngine Playground Guide', version: pkg.version,
     websiteUrl: 'https://playground.joomengine.org/',
   }, {
     instructions: 'Use playground_guide to choose a JCB workspace. Prefer Playground in the agent browser. For a fresh project without browser tools pass browserAvailable=false for Docker. Offer desktop for a persistent workspace. Preserve existing sites and supplied files. This server gives public guidance only. Keep private project details, credentials and site files local.',

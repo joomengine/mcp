@@ -1,0 +1,129 @@
+name: Cloudflare MCP Worker
+
+on:
+  pull_request:
+    paths: &worker-paths
+      - .github/workflows/worker.yml
+      - worker/**
+      - package.json
+      - scripts/skills.mjs
+      - src/browser-catalog.ts
+      - src/workspace-guide.ts
+  push:
+    branches: [main]
+    paths: *worker-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: worker
+    shell: bash
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - &checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - name: Audit both dependency trees for critical advisories
+        run: |
+          npm audit --audit-level=critical
+          npm --prefix .. audit --audit-level=critical
+      - name: Assemble and test the Worker in workerd
+        run: |
+          npm ci
+          npm run build
+          npm test
+      - name: Check live Playground data with the npm server's MCP client
+        run: |
+          npm --prefix .. ci
+          node test/catalog-live.mjs
+      - name: Keep the verified guide revision for production
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: public-guides
+          path: worker/generated/guides.json
+          retention-days: 7
+          if-no-files-found: error
+
+  docker:
+    name: Local Docker handoff and Joomla MCP
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - *checkout
+      - *node
+      - name: Install a fresh local JCB site and exercise stdio
+        run: |
+          npm --prefix .. ci
+          npm --prefix .. run build
+          node test/docker-live.mjs
+
+  deploy:
+    needs: [verify, docker]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: release
+    concurrency:
+      group: mcp-worker-production
+      cancel-in-progress: false
+    steps:
+      - *checkout
+      - *node
+      - name: Check the selected release commit is still on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "::error::The main branch advanced. Run the Worker workflow from the latest main commit."
+            exit 1
+          fi
+      - uses: actions/download-artifact@v8
+        with:
+          name: public-guides
+          path: worker/generated
+      - run: npm ci
+      - name: Deploy code to the existing Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPENAI_APPS_CHALLENGE: ${{ vars.OPENAI_APPS_CHALLENGE }}
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::Configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID for release, then rerun the workflow."
+            exit 1
+          fi
+          args=()
+          if [[ -n "$OPENAI_APPS_CHALLENGE" ]]; then
+            args+=(--var "OPENAI_APPS_CHALLENGE:$OPENAI_APPS_CHALLENGE")
+          fi
+          npm run deploy -- "${args[@]}"
+      - name: Verify the public MCP endpoint
+        env:
+          OPENAI_APPS_CHALLENGE: ${{ vars.OPENAI_APPS_CHALLENGE }}
+        run: |
+          deadline=$((SECONDS + 180))
+          until npm run smoke; do
+            if (( SECONDS >= deadline )); then
+              echo "::error::Public MCP verification failed after deployment."
+              exit 1
+            fi
+            sleep 10
+          done

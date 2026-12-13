@@ -8,6 +8,8 @@
 | Client's browser | `workspace_attach` connects to the designated running owner in Chromium or Firefox | The client and agent share the same live files and database. Detach leaves the site running. |
 | JoomEngine Desktop | `workspace_attach` connects to the application's designated webview | The desktop profile retains its site. [Browser and desktop setup](docs/attach.md) |
 
+For setup guidance, call `workspace_guide` locally or `playground_guide` on the [read-only Cloudflare Worker](docs/worker.md). For a fresh project without browser access, pass `{"browserAvailable":false}` for local Docker instructions with JCB and MCP. Pass `{"environment":"desktop"}` for desktop installation and attachment.
+
 ## Install from npm
 
 Use Node.js 22.16 or newer. In the directory where you run your MCP client, install the server and the Chromium build that matches its Playwright dependency. The browser installation is needed when the agent launches its own Playground. On Linux, add `--with-deps` to install any missing system libraries.

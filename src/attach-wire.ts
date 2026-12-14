@@ -26,8 +26,13 @@ export class DebugConnection {
       const request = this.pending.get(message.id);
       if (!request) return;
       this.pending.delete(message.id);
-      if (message.error) request.reject(new Error(message.message || message.error.message || String(message.error)));
-      else request.resolve(message.result);
+      if (message.error) {
+        // BiDi sends the error code (e.g. "no such handle") separately from its description.
+        const reason = typeof message.error === 'string'
+          ? [message.error, message.message].filter(Boolean).join(': ')
+          : message.error.message || String(message.error);
+        request.reject(new Error(reason));
+      } else request.resolve(message.result);
     });
     socket.addEventListener('close', () => {
       for (const request of this.pending.values()) request.reject(new Error('The browser connection closed.'));

@@ -116,10 +116,11 @@ async function connectFirefox(endpoint: URL, base: URL, tabId?: string): Promise
     });
     let handle = checkedBiDi(reply)?.handle;
     if (!handle) throw new Error('Firefox could not retain the selected Playground workspace.');
-    let realm = reply.realm;
+    // Firefox resolves a realm target by scanning every frame, including frames being removed.
+    // Address the selected tab directly. The retained handle still belongs to the original document.
     const call = async (functionDeclaration: string, values: string[]) => checkedBiDi(await current().request('script.callFunction', {
       functionDeclaration, this: { handle }, arguments: values.map(value => ({ type: 'string', value })),
-      target: { realm }, awaitPromise: true,
+      target: { context }, awaitPromise: true,
     }));
     const invoke = async (operation: string, args: Record<string, unknown>, fn = browserHandlerSource(operation)) => {
       const reply = await call('async function(op, input) { return JSON.stringify(await (' + fn + ').call(this, op, JSON.parse(input))); }', [operation, JSON.stringify(args)]);
@@ -153,15 +154,14 @@ async function connectFirefox(endpoint: URL, base: URL, tabId?: string): Promise
           const receipt = checkedBiDi(check)?.handle;
           if (!receipt) continue;
           const read = (functionDeclaration: string, retain = false) => current().request('script.callFunction', {
-            functionDeclaration, this: { handle: receipt }, target: { realm: check.realm },
+            functionDeclaration, this: { handle: receipt }, target: { context },
             awaitPromise: false, resultOwnership: retain ? 'root' : 'none', serializationOptions: { maxObjectDepth: 0 },
           }).then(checkedBiDi);
           const result = JSON.parse((await read('function() { return this.result; }')).value);
           handle = (await read('function() { return this.owner; }', true)).handle;
           if (!handle) throw new Error('Firefox could not retain the original owner after its transition.');
-          realm = check.realm;
           await read('function() { this.release(); }');
-          await wire.request('script.disown', { handles: [receipt], target: { realm } }).catch(() => {});
+          await wire.request('script.disown', { handles: [receipt], target: { context } }).catch(() => {});
           await diagnostics.reconnectFirefox(context);
           reclaimed = true;
           if ('error' in result) throw new Error(result.error);

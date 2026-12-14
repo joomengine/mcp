@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import pkg from '../../package.json' with { type: 'json' };
 import { getDeploymentCatalog, getDeploymentSchema } from '../../src/browser-catalog.ts';
-import { environments, guideDescription, sources, workspaceGuide } from '../../src/workspace-guide.ts';
+import { environments, guideDescription, sources, workspaceGuide, sourceDescription, environmentDescription, browserDescription } from '../../src/workspace-guide.ts';
 import { entryGuides, readGuide, revision, searchGuides } from './guides.ts';
 
 // Workers supports manual redirect handling. The shared reader rejects non-2xx responses.
@@ -11,11 +11,9 @@ const publicDocument: typeof fetch = (url, init) => fetch(url, {
   ...init, redirect: 'manual', cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 300, '300-599': -1 } },
 });
 
-const source = z.enum(sources).optional()
-  .describe('Use fresh for a new project, deployment for JSON, site for a Complete site ZIP, or existing to stay in the current site.');
-const environment = z.enum(environments).optional()
-  .describe('Choose playground for browser access, docker for a fresh local installation or desktop for JoomEngine Desktop.');
-const browserAvailable = z.boolean().optional().describe('Set false when you have no browser tools. A new project then defaults to Docker.');
+const source = z.enum(sources).optional().describe(sourceDescription);
+const environment = z.enum(environments).optional().describe(environmentDescription);
+const browserAvailable = z.boolean().optional().describe(browserDescription);
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const live = { ...readOnly, openWorldHint: true };
 const identifier = z.string().min(1).max(100).regex(/^[a-zA-Z0-9_-]+$/);
@@ -30,7 +28,7 @@ export function createGuideServer() {
     name: 'joomengine-mcp', title: 'JoomEngine Playground Guide', version: pkg.version,
     websiteUrl: 'https://playground.joomengine.org/',
   }, {
-    instructions: 'Use playground_guide to choose a JCB workspace. Prefer Playground in the agent browser. For a fresh project without browser tools pass browserAvailable=false for Docker. Offer desktop for a persistent workspace. Preserve existing sites and supplied files. This server gives public guidance only. Keep private project details, credentials and site files local.',
+    instructions: 'Start with playground_guide and read the returned guides with skills_read. Default to Playground in the agent browser. For builds or edits return an editable Complete site ZIP with Upload instructions unless otherwise requested. Preserve supplied projects. Choose environment joomla for an existing external Joomla site, desktop for a persistent Playground, or browserAvailable=false for fresh local Docker. This guide has no site access. Use the agent’s own authorized connection. Send only public search terms and routing choices. Keep project data, credentials and files local.',
   });
 
   server.registerTool('playground_guide', {
@@ -71,8 +69,8 @@ export function createGuideServer() {
 
   server.registerPrompt('playground_start', {
     title: 'Start in JoomEngine',
-    description: 'Choose Playground, Docker or Desktop for a Joomla project.',
-    argsSchema: z.object({ source, environment }),
+    description: 'Start or resume a project in Playground, Joomla, Docker or Desktop.',
+    argsSchema: z.strictObject({ source, environment }),
   }, args => {
     const guide = workspaceGuide(args);
     const text = [guide.url, ...guide.steps, ...guide.guides].filter(Boolean).join('\n\n');

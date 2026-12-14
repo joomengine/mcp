@@ -30,9 +30,26 @@ Call `playground_guide` on the Worker or `workspace_guide` on the npm server. Bo
 | Persistent desktop workspace | `{"environment":"desktop"}` | Choose an installer or package feed and open the desktop app. |
 | Supplied deployment JSON | `{"source":"deployment"}` | Import the configuration in Playground. |
 | Complete site ZIP | `{"source":"site"}` | Upload the ZIP in Playground. |
-| Running site | `{"source":"existing"}` | Keep the current owner window and its edits. |
+| Running Playground | `{"source":"existing"}` | Keep the current owner window and its edits. |
+| Existing Joomla installation | `{"environment":"joomla"}` | Check the site's own connection and available actions. No site address or token goes to the guide. |
 
-Use `"environment":"playground"` to choose Playground explicitly. If browser access is unavailable for a supplied or existing project, arrange access to the original workspace. A fresh Docker site cannot recover its state.
+Use `"environment":"playground"` to choose Playground explicitly. If browser access is unavailable for a supplied or existing project, arrange access to that workspace. A fresh Docker site cannot recover its state. Follow the returned Skills URIs with `skills_read`, passing each `nextOffset` as `offset` until it is null.
+
+### Deliver and resume an editable project
+
+For a Playground or Desktop build, follow the user's requested output. If unspecified, save edits, test the generated component and choose **Download → Complete site → Download**. Retain the new ZIP privately, verify its SHA-256 and give the user the following instructions.
+
+1. Open [an idle Playground](https://playground.joomengine.org/?start=0) in a clean browser profile and choose **Upload**.
+2. Select the Complete site ZIP once. Restoration starts automatically.
+3. Wait for Joomla, open **Admin → Component Builder** and check the project and its latest changes.
+
+Use the same procedure when a user returns with a ZIP. Preserve the original, check the restored site before editing and export under a new name. The ZIP contains private site data and can contain credentials. A JSON recipe repeats setup. A compiler ZIP installs an extension. See [artifact transfers](artifacts.md) for the local MCP equivalents.
+
+### Connect an existing Joomla installation
+
+Reuse a working connection. Otherwise the [native PHP package](https://github.com/joomengine/mcp_package) adds a Joomla MCP endpoint. Connect over authenticated Streamable HTTP or use the [Composer bridge](https://packagist.org/packages/joomengine/mcp-client) over stdio. The [Node server](https://github.com/joomengine/joomla-mcp/blob/main/docs/JCB.md) can connect independently through Joomla Web Services. Have the operator enter the dedicated API identity's token through the client’s secret manager. Keep credentials off the public Worker.
+
+Check the target and permissions with a small read. Use [JCB](https://github.com/joomengine/pkg-component-builder/tags) for component development. Both standard MCP implementations restrict extension installation. Only invoke a discovered authorized installer. Otherwise use an authorized Joomla administrator or server shell. Verify installation, refresh definitions and rediscover actions before writing or compiling. The [canonical connection workflow](https://github.com/joomengine/skills/blob/main/workflows/mcp.md) covers the clients, grants and job prerequisites.
 
 ### Docker
 

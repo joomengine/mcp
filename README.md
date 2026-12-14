@@ -8,7 +8,9 @@
 | Client's browser | `workspace_attach` connects to the designated running owner in Chromium or Firefox | The client and agent share the same live files and database. Detach leaves the site running. |
 | JoomEngine Desktop | `workspace_attach` connects to the application's designated webview | The desktop profile retains its site. [Browser and desktop setup](docs/attach.md) |
 
-For setup guidance, call `workspace_guide` locally or `playground_guide` on the [read-only Cloudflare Worker](docs/worker.md). For a fresh project without browser access, pass `{"browserAvailable":false}` for local Docker instructions with JCB and MCP. Pass `{"environment":"desktop"}` for desktop installation and attachment.
+Call `workspace_guide` locally or `playground_guide` on the [read-only Cloudflare Worker](docs/worker.md). Start new work in Playground with JCB + MCP. By default return an editable Complete site ZIP with instructions for opening it again. Use `{"source":"site"}` to resume that ZIP, `{"source":"deployment"}` for a JSON recipe or `{"source":"existing"}` for an open Playground.
+
+Choose `{"environment":"joomla"}` for an existing Joomla installation, `{"environment":"desktop"}` for Desktop or `{"browserAvailable":false}` for fresh local Docker. Only send these choices to the guide. Keep site credentials and project contents in the authorized workspace.
 
 ## Install from npm
 

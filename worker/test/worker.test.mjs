@@ -120,6 +120,11 @@ for (const [version, mode] of [['2026-07-28', { pin: '2026-07-28' }], ['2025-11-
       assert.equal(fresh.url, playground + '?deploy=jcb-mcp&start=0');
       const prompt = await client.getPrompt({ name: 'playground_start', arguments: { source: 'fresh' } });
       assert(prompt.messages.some(({ content }) => content.text?.includes(fresh.url)));
+      const direct = await client.getPrompt({ name: 'playground_start', arguments: { environment: 'joomla' } });
+      const instructions = direct.messages.map(({ content }) => content.text).join('\n');
+      assert.match(instructions, /github\.com\/joomengine\/mcp_package/);
+      assert.match(instructions, /github\.com\/joomengine\/pkg-component-builder/);
+      assert(!instructions.includes(fresh.url));
       assert(fresh.guides.includes('joomengine://skills/SKILL.md'));
       for (const uri of fresh.guides) {
         const guide = await call('skills_read', { uri });
@@ -138,6 +143,11 @@ for (const [version, mode] of [['2026-07-28', { pin: '2026-07-28' }], ['2025-11-
         const existing = await call('playground_guide', { source: 'existing', browserAvailable });
         assert.equal(existing.environment, 'playground');
         assert.equal(existing.url, null);
+        const joomla = await call('playground_guide', { environment: 'joomla', source: 'existing', browserAvailable });
+        assert.equal(joomla.environment, 'joomla');
+        assert.equal(joomla.url, null);
+        assert(joomla.guides.includes('joomengine://skills/workflows/mcp.md'));
+        assert.match(joomla.steps.join('\n'), /joomla:mcp:jcb-sync/);
       }
       for (const args of [{ browserAvailable: false }, { environment: 'docker' }]) {
         const docker = await call('playground_guide', args);
@@ -169,6 +179,11 @@ for (const [version, mode] of [['2026-07-28', { pin: '2026-07-28' }], ['2025-11-
       for (const [name, args] of [
         ['playground_guide', { source: 'unknown' }], ['playground_guide', { environment: 'unknown' }],
         ['playground_guide', { source: 'site', environment: 'docker' }],
+        ['playground_guide', { source: 'site', environment: 'joomla' }],
+        ['playground_guide', { source: 'fresh', environment: 'joomla' }],
+        ['playground_guide', { source: 'deployment', environment: 'joomla' }],
+        ['playground_guide', { environment: 'joomla', url: 'https://example.org/' }],
+        ['playground_guide', { environment: 'joomla', token: 'invalid' }],
         ['skills_read', { uri: 'https://example.org/' }], ['skills_search', { query: ' ' }],
         ['deployment_catalog', { baseURL: 'https://example.org/' }], ['deployment_catalog', { deployId: 'missing' }],
         ['deployment_schema', { section: 'missing' }],

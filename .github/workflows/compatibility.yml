@@ -1,5 +1,7 @@
 name: Check upstream platform compatibility
 on:
+  push:
+    branches: [fix/upstream-compatibility-permissions]
   schedule:
     - cron: '27 */6 * * *'
   workflow_dispatch:
@@ -47,6 +49,9 @@ jobs:
   playground:
     needs: resolve
     if: needs.resolve.outputs.changed == 'true'
+    permissions:
+      actions: read
+      contents: read
     uses: ./.github/workflows/verify.yml
     with:
       provider_version: ${{ needs.resolve.outputs.provider_version }}

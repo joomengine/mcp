@@ -148,6 +148,14 @@ for (const [version, mode] of [['2026-07-28', { pin: '2026-07-28' }], ['2025-11-
         assert.equal(joomla.url, null);
         assert(joomla.guides.includes('joomengine://skills/workflows/mcp.md'));
         assert.match(joomla.steps.join('\n'), /joomla:mcp:jcb-sync/);
+        let page = await call('skills_read', { uri: 'joomengine://skills/workflows/mcp.md' });
+        let workflow = page.text;
+        while (page.nextOffset !== null) {
+          page = await call('skills_read', { uri: page.uri, offset: page.nextOffset });
+          workflow += page.text;
+        }
+        assert.equal(joomla.revision, page.revision);
+        assert(joomla.steps.length > 0 && joomla.steps.every(step => workflow.includes(step)));
       }
       for (const args of [{ browserAvailable: false }, { environment: 'docker' }]) {
         const docker = await call('playground_guide', args);

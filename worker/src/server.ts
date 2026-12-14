@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import pkg from '../../package.json' with { type: 'json' };
 import { getDeploymentCatalog, getDeploymentSchema } from '../../src/browser-catalog.ts';
-import { environments, guideDescription, sources, workspaceGuide, sourceDescription, environmentDescription, browserDescription } from '../../src/workspace-guide.ts';
+import { connectionUri, environments, guideDescription, sources, workspaceGuide, sourceDescription, environmentDescription, browserDescription } from '../../src/workspace-guide.ts';
 import { entryGuides, readGuide, revision, searchGuides } from './guides.ts';
 
 // Workers supports manual redirect handling. The shared reader rejects non-2xx responses.
@@ -11,6 +11,7 @@ const publicDocument: typeof fetch = (url, init) => fetch(url, {
   ...init, redirect: 'manual', cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 300, '300-599': -1 } },
 });
 
+const connectionWorkflow = entryGuides.find(guide => guide.uri === connectionUri)?.text;
 const source = z.enum(sources).optional().describe(sourceDescription);
 const environment = z.enum(environments).optional().describe(environmentDescription);
 const browserAvailable = z.boolean().optional().describe(browserDescription);
@@ -34,7 +35,7 @@ export function createGuideServer() {
   server.registerTool('playground_guide', {
     title: 'Choose a JoomEngine workspace', description: guideDescription,
     inputSchema: z.strictObject({ source, environment, browserAvailable }), annotations: readOnly,
-  }, args => result({ ...workspaceGuide(args), revision }));
+  }, args => result({ ...workspaceGuide(args, undefined, connectionWorkflow), revision }));
 
   server.registerTool('deployment_catalog', {
     title: 'Check available Playground deployments',
@@ -72,7 +73,7 @@ export function createGuideServer() {
     description: 'Start or resume a project in Playground, Joomla, Docker or Desktop.',
     argsSchema: z.strictObject({ source, environment }),
   }, args => {
-    const guide = workspaceGuide(args);
+    const guide = workspaceGuide(args, undefined, connectionWorkflow);
     const text = [guide.url, ...guide.steps, ...guide.guides].filter(Boolean).join('\n\n');
     return { messages: [{ role: 'user', content: { type: 'text', text } }] };
   });

@@ -4,6 +4,14 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { listenHttp } from '../dist/http.js';
+import { connectionUri, joomlaInstructions } from '../dist/workspace-guide.js';
+
+test('Joomla guidance comes from the marked Skills procedure, with a usable fallback for older snapshots', () => {
+  const section = '## Connect\nOnly this revision.\n\n## Verify\nRead an item.';
+  const doc = 'Intro\n<!-- joomengine:joomla-start -->\n' + section + '\n<!-- joomengine:joomla-end -->\nOther routes';
+  assert.deepEqual(joomlaInstructions(doc), ['## Connect\nOnly this revision.', '## Verify\nRead an item.']);
+  assert(joomlaInstructions('older workflow')[0].includes(connectionUri));
+});
 
 test('stdio client discovers the workflow and receives useful errors before choosing a workspace', async () => {
   const client = new Client({ name: 'stdio-acceptance', version: '1' });
@@ -83,6 +91,8 @@ test('workspace guidance chooses a local fallback without opening or replacing a
     assert.equal(joomla.source, 'existing');
     assert.equal(joomla.url, null);
     assert(joomla.guides.includes('joomengine://skills/workflows/mcp.md'));
+    const { contents } = await client.readResource({ uri: connectionUri });
+    assert.deepEqual(joomla.steps, joomlaInstructions(contents[0].text));
     const instructions = joomla.steps.join('\n');
     for (const term of ['joomengine/mcp_package', 'joomengine/mcp-client', 'JOOMENGINE_MCP_TOKEN',
       '@joomengine/joomla-mcp', 'joomengine/pkg-component-builder', 'joomla:mcp:jcb-sync', 'composer_tools', 'composer_call']) {

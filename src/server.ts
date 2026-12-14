@@ -10,7 +10,7 @@ import {
 import { openCloudWorkspace, type Workspace } from './browser.js';
 import { WorkspaceOperations } from './operations.js';
 import { getDeploymentCatalog, getDeploymentSchema } from './browser-catalog.js';
-import { workspaceGuide, sources, environments, guideDescription, sourceDescription, environmentDescription, browserDescription } from './workspace-guide.js';
+import { connectionUri, workspaceGuide, sources, environments, guideDescription, sourceDescription, environmentDescription, browserDescription } from './workspace-guide.js';
 import { lifecycleTools } from './lifecycle.js';
 import { browserTools } from './browser-ui.js';
 import { attachWorkspace, listWorkspaceTabs } from './attach.js';
@@ -178,7 +178,8 @@ export function createPlaygroundServer(options: HostOptions = {}) {
       checkInput(params.name, args);
       let result: unknown;
       if (params.name === 'workspace_guide') {
-        result = workspaceGuide(args, options.baseURL);
+        const workflow = args.environment === 'joomla' ? (await readSkillResource(connectionUri)).contents[0] : undefined;
+        result = workspaceGuide(args, options.baseURL, workflow && 'text' in workflow ? workflow.text : undefined);
       } else if (params.name === 'deployment_catalog') {
         result = await getDeploymentCatalog({ baseURL: options.baseURL, deployId: args.deployId as string | undefined });
       } else if (params.name === 'deployment_schema') {

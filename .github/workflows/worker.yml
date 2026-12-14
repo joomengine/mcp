@@ -13,6 +13,8 @@ on:
     branches: [main]
     paths: *worker-paths
   workflow_dispatch:
+  schedule:
+    - cron: '43 */6 * * *'
 
 permissions:
   contents: read
@@ -26,7 +28,32 @@ env:
   WRANGLER_SEND_METRICS: "false"
 
 jobs:
+  revision:
+    name: Check for updated Skills
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      build: ${{ steps.compare.outputs.build }}
+    steps:
+      - id: compare
+        working-directory: .
+        run: |
+          set -euo pipefail
+          build=true
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            upstream=$(git ls-remote --exit-code https://github.com/joomengine/skills.git HEAD | cut -f1)
+            [[ "$upstream" =~ ^[a-f0-9]{40}$ ]]
+            active=$(curl --fail --silent --show-error --retry 2 --max-time 20 https://mcp.joomengine.org/ | jq -er '.revision')
+            if [[ "$active" == "$upstream" ]]; then
+              echo "Worker already serves Skills $upstream"
+              build=false
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
   verify:
+    needs: revision
+    if: needs.revision.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -63,6 +90,8 @@ jobs:
           if-no-files-found: error
 
   docker:
+    needs: revision
+    if: needs.revision.outputs.build == 'true'
     name: Local Docker handoff and Joomla MCP
     runs-on: ubuntu-latest
     timeout-minutes: 18

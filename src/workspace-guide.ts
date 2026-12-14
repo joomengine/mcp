@@ -67,21 +67,15 @@ const desktop = {
   },
 };
 
-const joomlaSteps = [
-  'Use the authorized Joomla installation. Reuse an existing authenticated connection first. Check the selected site, versions and permissions with a small read before changing anything. Choose the native server with HTTP or Composer, or the independent Node server.',
-  'If @joomengine/mcp is already running with JOOMENGINE_COMPOSER_SITE and JOOMENGINE_MCP_COMPOSER_BIN, inspect provider_info({"provider":"composer"}), then use composer_tools and composer_call on that alias. See https://github.com/joomengine/mcp/blob/main/docs/joomla.md#reach-a-separate-native-joomla-site-over-composer-stdio for secure alias setup. The native_tools and joomla_tools in the Playground client target the browser site.',
-  'Native PHP server: for compatible Joomla 6.1+ in the 6.x series and PHP 8.3+, install the stable https://github.com/joomengine/mcp_package ZIP via System → Install → Extensions → Upload Package File. Enable Web Services - JoomEngine MCP, API Authentication - Web Services Joomla Token and User - Joomla API Token. Set the canonical HTTPS API URL including any site subdirectory and /api/index.php. Follow https://github.com/joomengine/mcp_component/blob/main/docs/GETTING-STARTED.md for plugin and ACL setup.',
-  'For either route use a dedicated Joomla API user and enable its token in its own profile. Have the operator enter credentials in the client secret store or a private local prompt. Never put tokens in chat, URLs, arguments, source, logs or guide calls. If secure entry is unavailable, have the operator configure the connection and resume with discovery.',
-  'Native transport: connect directly to the HTTPS site base plus /api/index.php/v1/joomengine-mcp with a securely configured X-Joomla-Token or Bearer header. Grant core.login.api, mcp.access, mcp.execute and required Joomla permissions. A client that only supports OAuth needs a compatible adapter.',
-  'Composer bridge to that native server: see https://packagist.org/packages/joomengine/mcp-client. Run composer require "joomengine/mcp-client:^1.0" and composer check-platform-reqs on the client. Set JOOMENGINE_MCP_URL to the HTTPS site base and inject JOOMENGINE_MCP_TOKEN privately. Launch ./vendor/bin/joomengine-mcp connect over stdio. See https://github.com/joomengine/mcp_component/blob/main/docs/CLIENT-CONNECTIONS.md.',
-  'Independent Node alternative: https://www.npmjs.com/package/@joomengine/joomla-mcp uses Joomla Web Services. On Node 22.12+ run npm install --prefix . @joomengine/joomla-mcp in a private client directory. Copy node_modules/@joomengine/joomla-mcp/config/sites.single-site-readonly.example.json to sites.json. Set sites.company.api.baseUrl to the HTTPS site base and tokenEnv to JOOMLA_COMPANY_TOKEN. Inject the token privately. Set JOOMLA_MCP_CONFIG to the absolute config path and launch node_modules/.bin/joomla-mcp over stdio. Limit toolsets to discovery and the reads needed, including extensions.read for inventory and jcb.read for JCB.',
-  'Page through tools/list using nextCursor. Use advertised joomla_sites_list, joomla_capabilities and joomla_extensions_list to identify the site and check for com_componentbuilder. Search with joomla_actions_search and inspect schemas with joomla_action_describe. For general Joomla work use only the requested features. JCB is needed for component development.',
-  'If JCB is missing and installation is authorized, select the latest compatible stable ZIP from https://github.com/joomengine/pkg-component-builder/tags. Verify its SHA-512 against the stable pkg_component_builder entry in https://raw.githubusercontent.com/joomengine/Joomla-Component-Builder/refs/heads/6.x/componentbuilder_update_server.xml for Joomla 6. Check backup and rollback before installation.',
-  'Use a permitted installer only if discovery explicitly exposes it. The standard MCP catalogues gate extension:install. Otherwise use authorized Joomla Administrator → System → Install → Extensions → Upload Package File, or a separately authorized shell at the Joomla root with php cli/joomla.php extension:install --path="$verifiedZip" pointing to the verified local ZIP. If neither is available, ask the administrator to install it. Never assume the Playground extension_install tool applies here.',
-  'Verify JCB is installed and enable its Web Services (componentbuilderapiroutes) and Console (componentbuildercommands) plugins as needed. For native MCP refresh JCB definitions under JoomEngine MCP → Operations or run php cli/joomla.php joomla:mcp:jcb-sync. Rediscover and read a JCB record before authoring.',
-  'Use only authorized operations. Native writes require mcp.write, native ACL and the returned approval, plan and apply flow. On Node add jcb.write or jcb.execute only as needed with a private approval secret. Node compiler jobs require PHP access on the Joomla host and the matching companion and actor. See https://github.com/joomengine/joomla-mcp/blob/main/docs/JCB.md. A read connection alone cannot compile.',
-  'Verify persisted changes, follow jobs to completion and check downloaded installer size and SHA-256. Return the requested results. A remote Joomla installation has no implicit Playground export.',
-];
+export const connectionUri = 'joomengine://skills/workflows/mcp.md';
+
+// Keep the site connection procedure in the same Skills revision returned by skills_read.
+// Page boundaries and translated headings must not truncate or change the selection.
+export function joomlaInstructions(workflow: string): string[] {
+  const section = /<!-- joomengine:joomla-start -->([\s\S]*?)<!-- joomengine:joomla-end -->/.exec(workflow)?.[1].trim();
+  if (!section) return ['Read ' + connectionUri + ' with skills_read for the existing Joomla connection and JCB installation procedure. Keep credentials in the authorized client.'];
+  return section.split(/\r?\n(?=## )/).map(step => step.trim());
+}
 
 function playgroundDelivery(baseURL?: string) {
   const reopen = new URL('?start=0', playgroundBase(baseURL)).href;
@@ -92,7 +86,7 @@ function playgroundDelivery(baseURL?: string) {
   ];
 }
 
-export function workspaceGuide(options: GuideOptions = {}, baseURL?: string) {
+export function workspaceGuide(options: GuideOptions = {}, baseURL?: string, connectionWorkflow = '') {
   const { browserAvailable } = options;
   const source = options.source ?? (options.environment === 'joomla' ? 'existing' : 'fresh');
   // Losing browser access must never silently replace a supplied project with an empty site.
@@ -105,7 +99,7 @@ export function workspaceGuide(options: GuideOptions = {}, baseURL?: string) {
 
   if (environment === 'joomla') {
     if (source !== 'existing') throw new Error('Use joomla for an existing Joomla installation. Open Playground files in Playground or Desktop.');
-    return { ...common, url: null, steps: joomlaSteps };
+    return { ...common, url: null, steps: joomlaInstructions(connectionWorkflow) };
   }
 
   if (environment === 'docker') {

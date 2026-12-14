@@ -47,6 +47,8 @@ Use the same procedure when a user returns with a ZIP. Preserve the original, ch
 
 ### Connect an existing Joomla installation
 
+The Worker and local client select the Joomla connection procedure from the active [Skills workflow](https://github.com/joomengine/skills/blob/main/workflows/mcp.md). Keep the procedure between the `joomengine:joomla-start` and `joomengine:joomla-end` comments. A client using an older snapshot without the markers points to the full workflow through `skills_read`.
+
 Reuse a working connection. Otherwise the [native PHP package](https://github.com/joomengine/mcp_package) adds a Joomla MCP endpoint. Connect over authenticated Streamable HTTP or use the [Composer bridge](https://packagist.org/packages/joomengine/mcp-client) over stdio. The [Node server](https://github.com/joomengine/joomla-mcp/blob/main/docs/JCB.md) can connect independently through Joomla Web Services. Have the operator enter the dedicated API identity's token through the client’s secret manager. Keep credentials off the public Worker.
 
 Check the target and permissions with a small read. Use [JCB](https://github.com/joomengine/pkg-component-builder/tags) for component development. Both standard MCP implementations restrict extension installation. Only invoke a discovered authorized installer. Otherwise use an authorized Joomla administrator or server shell. Verify installation, refresh definitions and rediscover actions before writing or compiling. The [canonical connection workflow](https://github.com/joomengine/skills/blob/main/workflows/mcp.md) covers the clients, grants and job prerequisites.
@@ -117,6 +119,8 @@ node test/docker-live.mjs
 | `CLOUDFLARE_API_TOKEN` | Secret | The restricted deployment token |
 | `CLOUDFLARE_ACCOUNT_ID` | Variable or secret | The account ID of the Worker |
 | `OPENAI_APPS_CHALLENGE` | Optional variable | The public domain verification value supplied by the submission portal |
+
+Every six hours the Worker workflow compares the deployed documentation revision with the default branch of JoomEngine Skills. When they differ, the same build, tests, deployment and public verification run on main. This refreshes guidance without a new npm or private plugin release. The local npm client already checks for updates and retains an offline snapshot.
 
 The [Worker workflow](../.github/workflows/worker.yml) checks pull requests without deployment credentials. Production deployment runs from `main` after verification. Use **Run workflow** on `main` to redeploy after a configuration change. Confirm a successful deployment with `npm run smoke` from the built `worker/` directory. The check contacts the public MCP endpoint and compares its guide revision with the local build.
 

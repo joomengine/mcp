@@ -1,12 +1,14 @@
 name: Check upstream platform compatibility
 on:
+  push:
+    branches: [fix/upstream-compatibility-permissions]
   schedule:
     - cron: '27 */6 * * *'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: upstream-platform-contract
+  group: upstream-platform-contract-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

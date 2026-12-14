@@ -37,6 +37,13 @@ try {
   const fresh = await call('playground_guide');
   const id = new URL(fresh.url).searchParams.get('deploy');
   assert.equal(id, 'jcb-mcp');
+  const joomla = await call('playground_guide', { environment: 'joomla', browserAvailable: false });
+  assert.equal(joomla.environment, 'joomla');
+  const workflow = 'joomengine://skills/workflows/mcp.md';
+  assert(joomla.guides.includes(workflow));
+  const connection = await call('skills_read', { uri: workflow });
+  assert.equal(connection.revision, fresh.revision);
+  assert(connection.text.length > 0);
   const catalog = await call('deployment_catalog');
   assert(catalog.recipes.some(entry => entry.id === id));
   const recipe = await call('deployment_catalog', { deployId: id });

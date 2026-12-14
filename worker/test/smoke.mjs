@@ -50,6 +50,15 @@ export async function smoke(fetcher = globalThis.fetch) {
       const fresh = await call('playground_guide');
       assert.equal(fresh.url, 'https://playground.joomengine.org/?deploy=jcb-mcp&start=0');
       assert.equal(fresh.revision, revision);
+      assert.match(fresh.steps.join('\n'), /Download → Complete site → Download/);
+      const restore = await call('playground_guide', { source: 'site' });
+      assert.equal(restore.url, 'https://playground.joomengine.org/?start=0');
+      assert.match(restore.steps.join('\n'), /Upload/);
+      const joomla = await call('playground_guide', { environment: 'joomla' });
+      assert.equal(joomla.environment, 'joomla');
+      assert.equal(joomla.source, 'existing');
+      assert.equal(joomla.url, null);
+      assert.match(joomla.steps.join('\n'), /joomla:mcp:jcb-sync/);
       const docker = await call('playground_guide', { browserAvailable: false });
       assert.equal(docker.environment, 'docker');
       assert.equal(docker.image, 'octoleo/joomengine:latest-mcp');

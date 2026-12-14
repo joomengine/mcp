@@ -4,6 +4,14 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { listenHttp } from '../dist/http.js';
+import { connectionUri, joomlaInstructions } from '../dist/workspace-guide.js';
+
+test('Joomla guidance comes from the marked Skills procedure, with a usable fallback for older snapshots', () => {
+  const section = '## Connect\nOnly this revision.\n\n## Verify\nRead an item.';
+  const doc = 'Intro\n<!-- joomengine:joomla-start -->\n' + section + '\n<!-- joomengine:joomla-end -->\nOther routes';
+  assert.deepEqual(joomlaInstructions(doc), ['## Connect\nOnly this revision.', '## Verify\nRead an item.']);
+  assert(joomlaInstructions('older workflow')[0].includes(connectionUri));
+});
 
 test('stdio client discovers the workflow and receives useful errors before choosing a workspace', async () => {
   const client = new Client({ name: 'stdio-acceptance', version: '1' });
@@ -55,6 +63,20 @@ test('workspace guidance chooses a local fallback without opening or replacing a
     const fresh = await guide({});
     assert.equal(fresh.environment, 'playground');
     assert.equal(fresh.url, 'https://playground.joomengine.org/?deploy=jcb-mcp&start=0');
+    assert.equal(fresh.source, 'fresh');
+    for (const environment of ['playground', 'desktop']) {
+      for (const source of ['fresh', 'site', 'deployment', 'existing']) {
+        const result = await guide({ environment, source });
+        assert.equal(result.environment, environment);
+        assert.equal(result.source, source);
+        if (source === 'existing') assert.equal(result.url, null);
+        const steps = result.steps.join('\n');
+        assert.match(steps, /Download → Complete site → Download/);
+        assert.match(steps, /Upload/);
+        if (source === 'site') assert(steps.indexOf('Upload') < steps.indexOf('Download → Complete site'));
+        if (source === 'deployment') assert.match(steps, /Import configuration/);
+      }
+    }
     const docker = await guide({ browserAvailable: false });
     assert.equal(docker.environment, 'docker');
     assert.equal(docker.image, 'octoleo/joomengine:latest-mcp');
@@ -64,10 +86,27 @@ test('workspace guidance chooses a local fallback without opening or replacing a
     const existing = await guide({ source: 'existing', browserAvailable: false });
     assert.equal(existing.environment, 'playground');
     assert.equal(existing.url, null);
+    const joomla = await guide({ environment: 'joomla' });
+    assert.equal(joomla.environment, 'joomla');
+    assert.equal(joomla.source, 'existing');
+    assert.equal(joomla.url, null);
+    assert(joomla.guides.includes('joomengine://skills/workflows/mcp.md'));
+    const { contents } = await client.readResource({ uri: connectionUri });
+    assert.deepEqual(joomla.steps, joomlaInstructions(contents[0].text));
+    const instructions = joomla.steps.join('\n');
+    for (const term of ['joomengine/mcp_package', 'joomengine/mcp-client', 'JOOMENGINE_MCP_TOKEN',
+      '@joomengine/joomla-mcp', 'joomengine/pkg-component-builder', 'joomla:mcp:jcb-sync', 'composer_tools', 'composer_call']) {
+      assert(instructions.includes(term), term);
+    }
+    assert.match(instructions, /joomla_action(?:s_search|_describe)/);
+    assert.match(instructions, /System → Install → Extensions/);
     for (const args of [
       { environment: 'remote' }, { source: 'unknown' }, { browserAvailable: 'false' }, { siteToken: 'invalid' },
+      { environment: 'joomla', url: 'https://example.org/' }, { environment: 'joomla', token: 'invalid' },
+      ...['fresh', 'site', 'deployment'].map(source => ({ environment: 'joomla', source })),
+      ...['existing', 'site', 'deployment'].map(source => ({ environment: 'docker', source })),
     ]) {
-      assert.equal((await call(args)).isError, true);
+      assert.equal((await call(args)).isError, true, JSON.stringify(args));
     }
   } finally { await client.close(); }
 });

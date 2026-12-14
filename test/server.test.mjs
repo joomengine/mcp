@@ -85,7 +85,7 @@ test('workspace guidance chooses a local fallback without opening or replacing a
     assert(joomla.guides.includes('joomengine://skills/workflows/mcp.md'));
     const instructions = joomla.steps.join('\n');
     for (const term of ['joomengine/mcp_package', 'joomengine/mcp-client', 'JOOMENGINE_MCP_TOKEN',
-      '@joomengine/joomla-mcp', 'joomengine/pkg-component-builder', 'joomla:mcp:jcb-sync']) {
+      '@joomengine/joomla-mcp', 'joomengine/pkg-component-builder', 'joomla:mcp:jcb-sync', 'composer_tools', 'composer_call']) {
       assert(instructions.includes(term), term);
     }
     assert.match(instructions, /joomla_action(?:s_search|_describe)/);

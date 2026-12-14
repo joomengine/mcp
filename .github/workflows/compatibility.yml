@@ -1,7 +1,5 @@
 name: Check upstream platform compatibility
 on:
-  push:
-    branches: [fix/upstream-compatibility-permissions]
   schedule:
     - cron: '27 */6 * * *'
   workflow_dispatch:
